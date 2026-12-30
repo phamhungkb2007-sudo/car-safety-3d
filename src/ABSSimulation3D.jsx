@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Html, useGLTF } from '@react-three/drei'
 import { MathUtils } from 'three'
+import HighwayEnvironment from './HighwayEnvironment'
 
 function MovingCar({ stepIndex }) {
   const carRef = useRef()
@@ -28,75 +29,202 @@ function MovingCar({ stepIndex }) {
 
 function Road() {
   return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]}>
-        <planeGeometry args={[13, 5]} />
-        <meshStandardMaterial color="#202b39" roughness={0.92} />
-      </mesh>
-      {Array.from({ length: 8 }).map((_, i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[-5.6 + i * 1.6, -0.105, 0]}>
-          <planeGeometry args={[0.85, 0.055]} />
-          <meshBasicMaterial color="#dce7f3" />
-        </mesh>
-      ))}
-      <gridHelper args={[13, 26, '#3b5268', '#304255']} position={[0, -0.09, 0]} />
-    </group>
+    <HighwayEnvironment
+      direction="x"
+      speed={12}
+    />
   )
 }
 
+
 function WheelIndicators({ stepIndex }) {
   const wheelRefs = useRef([])
+
   useFrame((state, delta) => {
     wheelRefs.current.forEach((wheel, i) => {
       if (!wheel) return
-      const active = stepIndex >= 1
-      const pulse = stepIndex === 3
-        ? 0.65 + Math.abs(Math.sin(state.clock.elapsedTime * 12 + i)) * 0.7
-        : stepIndex === 4 ? 0.9 : 0.35
-      wheel.material.opacity = active ? pulse : 0.25
-      wheel.rotation.z += delta * (stepIndex === 3 ? 7 : stepIndex === 4 ? 2.5 : 4)
+
+      const material = wheel.material
+      const time = state.clock.elapsedTime
+
+      // Trạng thái bánh xe
+      if (stepIndex === 2) {
+        // Phát hiện nguy cơ khóa bánh
+        material.color.set('#ff3434')
+        material.opacity = 0.45 + Math.abs(Math.sin(time * 10 + i)) * 0.55
+      } else if (stepIndex === 3) {
+        // ABS nhấp nhả áp suất phanh
+        material.color.set('#ffb52e')
+        material.opacity = 0.3 + Math.abs(Math.sin(time * 16 + i)) * 0.7
+      } else if (stepIndex === 4) {
+        // Bánh xe tiếp tục quay ổn định
+        material.color.set('#35e6a0')
+        material.opacity = 1
+      } else if (stepIndex >= 1) {
+        material.color.set('#39d8ff')
+        material.opacity = 0.8
+      } else {
+        material.color.set('#8da9bd')
+        material.opacity = 0.35
+      }
+
+      // Hiệu ứng quay bánh xe
+      const rotationSpeed =
+        stepIndex === 3 ? 9 :
+        stepIndex === 4 ? 3 :
+        stepIndex === 2 ? 1.5 : 4
+
+      wheel.rotation.z += delta * rotationSpeed
     })
   })
 
   return (
     <group position={[0, -0.025, 0]}>
-      {[[-1.0, -0.03, -0.78], [-1.0, -0.03, 0.78], [1.0, -0.03, -0.78], [1.0, -0.03, 0.78]].map((p, i) => (
-        <mesh key={i} ref={el => wheelRefs.current[i] = el} position={p} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.22, 0.035, 8, 32]} />
-          <meshBasicMaterial color={stepIndex >= 2 ? '#35d7ff' : '#8da9bd'} transparent opacity={0.5} />
-        </mesh>
+      {[
+        [-1.0, -0.03, -0.78],
+        [-1.0, -0.03, 0.78],
+        [1.0, -0.03, -0.78],
+        [1.0, -0.03, 0.78]
+      ].map((position, i) => (
+        <group key={i} position={position}>
+          {/* Vòng bánh xe */}
+          <mesh
+            ref={(el) => {
+              wheelRefs.current[i] = el
+            }}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <torusGeometry args={[0.22, 0.045, 12, 40]} />
+            <meshBasicMaterial
+              color="#8da9bd"
+              transparent
+              opacity={0.5}
+            />
+          </mesh>
+
+          {/* Tâm bánh xe */}
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.11, 24]} />
+            <meshBasicMaterial
+              color={stepIndex === 4 ? '#35e6a0' : '#d5e8f5'}
+            />
+          </mesh>
+        </group>
       ))}
     </group>
   )
 }
 
+
+
 function SensorEffect({ stepIndex }) {
+  const signalRefs = useRef([])
+
+  const wheelPositions = [
+    [-1.0, 0.12, -0.78],
+    [-1.0, 0.12, 0.78],
+    [1.0, 0.12, -0.78],
+    [1.0, 0.12, 0.78],
+  ]
+
+  useFrame((state) => {
+    signalRefs.current.forEach((signal, i) => {
+      if (!signal) return
+
+      const time = (state.clock.elapsedTime * 1.5 + i * 0.25) % 1
+      const target = wheelPositions[i]
+
+      // Tín hiệu chạy từ ECU đến từng bánh xe
+      signal.position.set(
+  0.3 + (target[0] - 0.3) * time,
+  0.65 + (target[1] - 0.65) * time,
+  1.25 + (target[2] - 1.25) * time
+)
+
+      signal.visible = stepIndex >= 2 && stepIndex <= 3
+    })
+  })
+
+  const status =
+    stepIndex === 3
+      ? 'RELEASE  •  HOLD  •  APPLY'
+      : stepIndex === 4
+        ? 'ABS CONTROL: STABLE'
+        : 'ECU: MONITORING WHEEL SPEED'
+
+  const color =
+    stepIndex === 3 ? '#ffb547' :
+    stepIndex === 4 ? '#48e0a4' : '#39d8ff'
+
   return (
     <group>
+      {/* CẢM BIẾN TỐC ĐỘ BÁNH XE */}
       {stepIndex >= 1 && stepIndex < 4 && (
         <>
-          <mesh position={[-1.15, 0.12, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh
+            position={[-1.15, 0.12, 0]}
+            rotation={[0, 0, Math.PI / 2]}
+          >
             <torusGeometry args={[1.15, 0.025, 8, 48]} />
             <meshBasicMaterial color="#39d8ff" />
           </mesh>
+
           <Html position={[-1.15, 1.25, 0]} center distanceFactor={8}>
-            <div style={tagStyle('#39d8ff')}>WHEEL SPEED SENSORS</div>
+            <div style={tagStyle('#39d8ff')}>
+              WHEEL SPEED SENSORS
+            </div>
           </Html>
         </>
       )}
-      {stepIndex >= 2 && stepIndex < 4 && (
-        <Html position={[1.7, 1.25, 0]} center distanceFactor={8}>
-          <div style={tagStyle('#ffb547')}>ECU: LOCK-UP RISK</div>
+
+      {/* BỘ ĐIỀU KHIỂN ECU */}
+      {stepIndex >= 2 && (
+        <>
+          <mesh position={[0.3, 0.65, 1.25]}>
+            <boxGeometry args={[0.38, 0.28, 0.5]} />
+            <meshStandardMaterial
+              color="#123c58"
+              emissive="#087db5"
+              emissiveIntensity={1.5}
+            />
+          </mesh>
+
+<Html position={[0.3, 1.2, 1.25]} center distanceFactor={8}>
+              <div style={tagStyle('#39d8ff')}>ABS ECU</div>
+          </Html>
+        </>
+      )}
+
+      {/* TÍN HIỆU ĐIỀU KHIỂN ĐẾN 4 BÁNH */}
+      {stepIndex >= 2 && stepIndex <= 3 &&
+        wheelPositions.map((position, i) => (
+          <mesh
+            key={i}
+            ref={(el) => {
+              signalRefs.current[i] = el
+            }}
+          >
+            <sphereGeometry args={[0.075, 12, 12]} />
+            <meshBasicMaterial
+              color={stepIndex === 3 ? '#ffb52e' : '#39d8ff'}
+            />
+          </mesh>
+        ))}
+
+      {/* TRẠNG THÁI ĐIỀU ÁP */}
+      {stepIndex >= 2 && (
+        <Html position={[0, 3.2, 0]} center distanceFactor={8}>
+          <div style={tagStyle(color)}>
+            {status}
+          </div>
         </Html>
       )}
-      {stepIndex === 3 && (
-        <Html position={[0.15, 0.35, 0]} center distanceFactor={8}>
-          <div style={tagStyle('#ff5b5b')}>PRESSURE: RELEASE / HOLD / APPLY</div>
-        </Html>
-      )}
+
       {stepIndex === 4 && (
-        <Html position={[0.4, 1.0, 0]} center distanceFactor={8}>
-          <div style={tagStyle('#48e0a4')}>WHEELS KEEP ROTATING</div>
+        <Html position={[0.4, 1.15, 0]} center distanceFactor={8}>
+          <div style={tagStyle('#48e0a4')}>
+            ✓ WHEELS KEEP ROTATING
+          </div>
         </Html>
       )}
     </group>
@@ -134,17 +262,91 @@ function Labels({ stepIndex }) {
   )
 }
 
+
+function ABSDataPanel({ stepIndex }) {
+  const wheelData = [
+    { name: 'TRƯỚC TRÁI', speed: [80, 65, 42, 48, 55], pressure: [0, 65, 35, 20, 70] },
+    { name: 'TRƯỚC PHẢI', speed: [80, 62, 40, 47, 55], pressure: [0, 65, 32, 18, 70] },
+    { name: 'SAU TRÁI', speed: [80, 72, 58, 61, 65], pressure: [0, 55, 45, 30, 65] },
+    { name: 'SAU PHẢI', speed: [80, 70, 56, 60, 65], pressure: [0, 55, 42, 28, 65] },
+  ]
+
+  const index = Math.max(0, Math.min(stepIndex, 4))
+
+  return (
+    <div style={{
+      position: 'absolute',
+      top: '12px',
+      right: '12px',
+      width: '190px',
+      padding: '9px',
+      borderRadius: '8px',
+      background: 'rgba(3, 15, 28, 0.96)',
+      border: '1px solid #39d8ff',
+      color: 'white',
+      fontSize: '9px',
+      fontFamily: 'Arial',
+      pointerEvents: 'none',
+      zIndex: 20,
+      boxSizing: 'border-box',
+    }}>
+      <div style={{
+        color: '#39d8ff',
+        fontWeight: 900,
+        fontSize: '10px',
+        marginBottom: '7px',
+      }}>
+        ABS LIVE MONITOR
+      </div>
+
+      {wheelData.map((wheel) => (
+        <div key={wheel.name} style={{
+          marginBottom: '5px',
+          borderBottom: '1px solid #294154',
+          paddingBottom: '4px',
+        }}>
+          <div style={{ fontWeight: 'bold', marginBottom: '3px' }}>
+            {wheel.name}
+          </div>
+          <div>
+            Tốc độ: {stepIndex < 0 ? '--' : wheel.speed[index]} km/h
+          </div>
+          <div style={{
+            height: '4px',
+            background: '#263746',
+            borderRadius: '4px',
+            marginTop: '4px',
+          }}>
+            <div style={{
+              width: `${stepIndex < 0 ? 0 : wheel.pressure[index]}%`,
+              height: '100%',
+              background: stepIndex === 3 ? '#ffb547' : '#39d8ff',
+              borderRadius: '4px',
+            }} />
+          </div>
+          <div style={{ color: '#a9c5d8', marginTop: '3px' }}>
+            Áp suất phanh: {stepIndex < 0 ? '--' : wheel.pressure[index]}%
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+
 const tagStyle = (color) => ({
   color,
   background: 'rgba(7, 17, 29, 0.92)',
   border: `1px solid ${color}`,
-  borderRadius: 8,
-  padding: '8px 12px',
-  fontSize: 13,
+  borderRadius: 5,
+  padding: '4px 7px',
+  fontSize: 9,
   fontWeight: 800,
-  letterSpacing: '0.06em',
+  letterSpacing: '0.03em',
   whiteSpace: 'nowrap',
-  boxShadow: `0 0 18px ${color}55`
+  boxShadow: `0 0 9px ${color}44`,
+  transform: 'scale(0.85)',
+  transformOrigin: 'center',
 })
 
 export default function ABSSimulation3D({ stepIndex = -1 }) {
@@ -164,7 +366,9 @@ export default function ABSSimulation3D({ stepIndex = -1 }) {
         <SensorEffect stepIndex={stepIndex} />
         <BrakePulse stepIndex={stepIndex} />
         <Labels stepIndex={stepIndex} />
-      </Canvas>
+            </Canvas>
+
+      <ABSDataPanel stepIndex={stepIndex} />
     </div>
   )
 }

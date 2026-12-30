@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useGLTF, Html } from '@react-three/drei'
 import { MathUtils, Shape } from 'three'
+import HighwayEnvironment from './HighwayEnvironment'
 
 // XE 3D
 function MovingCar({ stepIndex }) {
@@ -55,57 +56,85 @@ function MovingCar({ stepIndex }) {
   )
 }
 
-// MẶT ĐƯỜNG VÀ VẬT CẢN
-function Road({ stepIndex }) {
-  const obstacleRef = useRef()
+// KHÚC CÂY LỚN CHẮN MỘT PHẦN ĐƯỜNG
+function FallenTree({ stepIndex, onArrived }) {
+  const treeRef = useRef()
+  const startTimeRef = useRef(null)
+  const arrivedRef = useRef(false)
 
   useFrame((state) => {
-    if (obstacleRef.current && stepIndex === 1) {
-      const pulse = 0.5 + Math.sin(state.clock.elapsedTime * 5) * 0.5
-      obstacleRef.current.material.emissiveIntensity = 0.3 + pulse
+    if (!treeRef.current || stepIndex !== 1) return
+
+    if (startTimeRef.current === null) {
+      startTimeRef.current = state.clock.elapsedTime
+    }
+
+    // Cây di chuyển từ xa tới vị trí chắn đường
+    const elapsed = state.clock.elapsedTime - startTimeRef.current
+    const progress = Math.min(elapsed / 2.5, 1)
+
+    // Chuyển động chậm dần khi cây tiến đến gần
+    const smoothProgress = 1 - Math.pow(1 - progress, 3)
+
+    treeRef.current.position.x = 7 - 5 * smoothProgress
+
+    if (progress >= 1 && !arrivedRef.current) {
+      arrivedRef.current = true
+      onArrived?.()
     }
   })
 
   return (
-    <>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.15, 0]}>
-        <planeGeometry args={[16, 7]} />
-        <meshStandardMaterial color="#26384b" />
-      </mesh>
-
-      {Array.from({ length: 8 }).map((_, i) => (
-        <mesh key={i} position={[-6 + i * 1.7, -0.13, 0]}>
-          <boxGeometry args={[0.95, 0.035, 0.12]} />
-          <meshStandardMaterial color="#d8e5f2" />
-        </mesh>
-      ))}
-
-      <mesh position={[2.5, 0.65, 0]}>
-        <boxGeometry args={[0.85, 1.3, 1.0]} />
+    <group
+      ref={treeRef}
+      position={[7, 0.35, 1.1]}
+    >
+      {/* THÂN CÂY */}
+      <mesh
+        rotation={[Math.PI / 2, 0, -0.35]}
+        castShadow
+      >
+        <cylinderGeometry args={[0.32, 0.42, 2.8, 16]} />
         <meshStandardMaterial
-          color={stepIndex >= 2 ? '#ff2222' : '#ff4545'}
-          emissive={stepIndex >= 2 ? '#ff1111' : '#8b1111'}
-          emissiveIntensity={0.4}
+          color="#684027"
+          roughness={1}
         />
       </mesh>
 
-      {/* Khung nhận diện vật cản */}
-      {stepIndex >= 1 && (
-        <mesh position={[2.5, 0.65, 0]}>
-          <boxGeometry args={[1.1, 1.55, 1.2]} />
-          <meshBasicMaterial
-            color={stepIndex >= 2 ? '#ff3333' : '#ffb52e'}
-            wireframe
-          />
-        </mesh>
-      )}
-    </>
-  )
-}
+      {/* MẶT CẮT GỖ */}
+      {[-1.35, 1.35].map((z) => (
+        <mesh
+          key={z}
+          position={[0.12, 0, z]}
+          rotation={[Math.PI / 2, 0, 0]}
+        >
+            <cylinderGeometry args={[0.3, 0.3, 0.06, 16]} />
+            <meshStandardMaterial color="#b88758" />
+            </mesh>
+        ))}
 
-// VÙNG RADAR VÀ CAMERA
-function SensorZones() {
-  const radarShape = useMemo(() => {
+        {/* CÀNH CÂY */}
+        <mesh
+            position={[-0.35, 0.45, -0.45]}
+            rotation={[0.5, 0, 0.7]}
+        >
+            <cylinderGeometry args={[0.07, 0.13, 1.1, 8]} />
+            <meshStandardMaterial color="#50321e" />
+        </mesh>
+
+        <mesh
+            position={[0.35, 0.35, 0.55]}
+            rotation={[-0.5, 0, -0.6]}
+        >
+            <cylinderGeometry args={[0.06, 0.12, 0.9, 8]} />
+            <meshStandardMaterial color="#50321e" />
+        </mesh>
+        </group>
+    )
+    }
+    // VÙNG RADAR VÀ CAMERA
+    function SensorZones() {
+    const radarShape = useMemo(() => {
     const shape = new Shape()
     shape.moveTo(0, 0)
     shape.lineTo(5.2, -2.0)
@@ -345,8 +374,19 @@ function AEBSimulation3D({ stepIndex }) {
       >
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 8, 5]} intensity={2} />
-
-        <Road stepIndex={stepIndex} />
+<HighwayEnvironment
+  direction="x"
+ speed={
+  stepIndex < 1 ? 12 :
+  stepIndex === 1 ? 7 :
+  stepIndex === 2 ? 4 :
+  stepIndex === 3 ? 1.5 : 0
+}
+/>
+       
+{stepIndex >= 1 && (
+  <FallenTree stepIndex={stepIndex} />
+)}
 
         {stepIndex === 0 && <SensorZones />}
         {stepIndex === 1 && <RiskDetection />}

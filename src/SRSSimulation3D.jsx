@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF, Html } from '@react-three/drei'
 import { MathUtils, Box3, Vector3  } from 'three'
+import HighwayEnvironment from './HighwayEnvironment'
 
 // XE 3D - sử dụng lại mô hình xe hiện tại
 function MovingCar({ stepIndex }) {
@@ -71,20 +72,13 @@ return (
 
 function Road() {
   return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.15, 0]}>
-        <planeGeometry args={[16, 7]} />
-        <meshStandardMaterial color="#26384b" />
-      </mesh>
-      {Array.from({ length: 8 }).map((_, i) => (
-        <mesh key={i} position={[-6 + i * 1.7, -0.13, 0]}>
-          <boxGeometry args={[0.95, 0.035, 0.12]} />
-          <meshStandardMaterial color="#d8e5f2" />
-        </mesh>
-      ))}
-    </group>
+    <HighwayEnvironment
+      direction="x"
+      speed={12}
+    />
   )
 }
+    
 
 // BƯỚC 2: CẢM BIẾN PHÁT HIỆN VA CHẠM
 function CollisionSensors() {
@@ -318,14 +312,18 @@ function AirbagInset({ stepIndex }) {
 
 export default function SRSSimulation3D({ stepIndex = 0 }) {
   return (
-    <div style={{ width: '100%', height: 560, position: 'relative' }}>
-      <Canvas camera={{ position: [0, 3, 6.2], fov: 37 }}>
-        <Scene stepIndex={stepIndex} />
-      </Canvas>
+    <div className="srs-scene-wrapper">
+
+      <div className="srs-canvas">
+        <Canvas camera={{ position: [0, 3, 6.2], fov: 37 }}>
+          <Scene stepIndex={stepIndex} />
+        </Canvas>
+      </div>
 
       <div className="airbag-floating-panel">
         <AirbagInset stepIndex={stepIndex} />
       </div>
+
     </div>
   )
 }

@@ -1064,49 +1064,96 @@ a {
 *::-webkit-scrollbar-thumb:hover {
   background: #00bfff;
 }
-/* ===== TPMS SCROLL FINAL ===== */
 
-.simulation-screen:has(.tpms-simulation) {
-  overflow: hidden !important;
-}
+/* ===== TPMS SCROLL FIX ===== */
 
 .simulation-scene.tpms-active {
   height: 560px !important;
   min-height: 560px !important;
-  overflow-y: scroll !important;
-  overflow-x: hidden !important;
-  display: block !important;
-  overscroll-behavior: contain;
-  scrollbar-width: auto;
-  scrollbar-color: #35c9ff #10243a;
-}
-
-.simulation-scene.tpms-active > .tpms-simulation {
-  height: auto !important;
-  min-height: 850px !important;
-  overflow: visible !important;
+  overflow: hidden !important;
   position: relative !important;
 }
 
-.simulation-scene.tpms-active > .tpms-simulation {
+/* Vùng cuộn riêng */
+.simulation-scene.tpms-active .tpms-scroll-area {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  pointer-events: auto !important;
+  overscroll-behavior: contain;
+}
+
+/* Nội dung bên trong phải cao hơn khung */
+.simulation-scene.tpms-active .tpms-scroll-area > .tpms-simulation {
   position: relative !important;
   width: 100% !important;
-  height: 850px !important;
-  min-height: 850px !important;
+  height: auto !important;
+  min-height: 1100px !important;
   overflow: visible !important;
-  padding-bottom: 40px !important;
 }
 
-@media (max-width: 680px) {
-  .simulation-scene.tpms-active {
-    height: 560px !important;
-    min-height: 560px !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-  }
-
-  .simulation-scene.tpms-active > .tpms-simulation {
-    height: 850px !important;
-    min-height: 850px !important;
-  }
+/* Không để các lớp trang trí chặn chuột */
+.simulation-scene.tpms-active .scene-grid,
+.simulation-scene.tpms-active .scene-radar,
+.simulation-scene.tpms-active .scene-obstacle,
+.simulation-scene.tpms-active .scene-hint,
+.simulation-scene.tpms-active .simulation-alert {
+  pointer-events: none !important;
 }
+
+.aes-driver-view {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 320px;
+  height: 190px;
+  z-index: 20;
+  overflow: hidden;
+  border: 2px solid #00d9ff;
+  border-radius: 12px;
+  background: #101820;
+  box-shadow: 0 0 15px rgba(0, 217, 255, 0.45);
+}
+
+/* Khung chứa mô phỏng AES */
+.simulation-scene {
+  position: relative;
+}
+
+/* Màn hình góc nhìn người lái */
+.aes-driver-view {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 320px;
+  height: 190px;
+  z-index: 100;
+  overflow: hidden;
+  border: 2px solid #00d9ff;
+  border-radius: 12px;
+  background: #101820;
+  box-shadow: 0 0 15px rgba(0, 217, 255, 0.5);
+}
+
+.aes-driver-view canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+/* SỬA VỊ TRÍ MÀN HÌNH GÓC NHÌN NGƯỜI LÁI */
+.simulation-scene > .aes-driver-view {
+  position: absolute !important;
+  top: 15px !important;
+  right: 15px !important;
+  width: 320px !important;
+  height: 190px !important;
+  min-height: 0 !important;
+  z-index: 100 !important;
+}
+  

@@ -8,6 +8,7 @@ import {
 import './App.css'
 import Car3D from './Car3D'
 import AEBSimulation3D from './AEBSimulation3D'
+import AESSimulation3D from './AESSimulation3D'
 import ABSSimulation3D from './ABSSimulation3D'
 import ESPSimulation3D from './ESPSimulation3D'
 import SRSSimulation3D from './SRSSimulation3D'
@@ -15,6 +16,7 @@ import ACCSimulation3D from './ACCSimulation3D'
 import LKASimulation3D from './LKASimulation3D'
 import BSMSimulation3D from './BSMSimulation3D'
 import TPMSSimulation3D from './TPMSSimulation3D'
+import DriverView from './DriverView'
 const systems = [
   {
     id: 'AEB',
@@ -23,6 +25,14 @@ const systems = [
     icon: ShieldCheck,
     desc: 'Phát hiện nguy cơ va chạm phía trước và hỗ trợ phanh tự động.',
     principle: 'Camera và radar nhận diện vật cản, đánh giá nguy cơ va chạm và cảnh báo hoặc hỗ trợ phanh.'
+  },
+  {
+    id: 'AES',
+    name: 'Đánh lái khẩn cấp tránh chướng ngại vật',
+    short: 'Automatic Emergency Steering',
+    icon: Zap,
+    desc: 'Tự động điều khiển hướng lái để tránh chướng ngại vật khi có nguy cơ va chạm.',
+    principle: 'Camera và radar phát hiện vật cản, ECU đánh giá khoảng trống an toàn và điều khiển hệ thống lái để hỗ trợ xe tránh vật cản.'
   },
   {
     id: 'ABS',
@@ -115,7 +125,33 @@ const aebSteps = [
   }
 ]
 
-
+const aesSteps = [
+  {
+    title: 'BƯỚC 1: PHÁT HIỆN CHƯỚNG NGẠI VẬT',
+    description: 'Camera và radar phát hiện vật cản xuất hiện phía trước xe.',
+    status: 'CAMERA + RADAR ĐANG QUÉT'
+  },
+  {
+    title: 'BƯỚC 2: PHÂN TÍCH HƯỚNG TRÁNH',
+    description: 'ECU đánh giá khoảng cách và xác định khoảng trống an toàn để tránh vật cản.',
+    status: 'ECU ĐANG TÍNH TOÁN HƯỚNG TRÁNH'
+  },
+  {
+    title: 'BƯỚC 3: KÍCH HOẠT ĐÁNH LÁI',
+    description: 'Hệ thống điều khiển lái hỗ trợ đánh lái để xe chuyển hướng tránh vật cản.',
+    status: 'ĐANG ĐÁNH LÁI KHẨN CẤP'
+  },
+  {
+    title: 'BƯỚC 4: XE VƯỢT QUA VẬT CẢN',
+    description: 'Xe di chuyển qua vị trí có chướng ngại vật trong khi duy trì khoảng cách an toàn.',
+    status: 'ĐANG TRÁNH CHƯỚNG NGẠI VẬT'
+  },
+  {
+    title: 'BƯỚC 5: TRỞ LẠI HƯỚNG DI CHUYỂN',
+    description: 'Xe điều chỉnh hướng lái và tiếp tục hành trình ổn định.',
+    status: 'HOÀN TẤT MÔ PHỎNG AES'
+  }
+]
 const absSteps = [
   {
     title: 'BƯỚC 1: BẮT ĐẦU PHANH GẤP',
@@ -207,8 +243,9 @@ const [autoMode, setAutoMode] = useState(false)
   const current = systems.find(item => item.id === selected)
   const Icon = current.icon
   // Tự động chuyển qua 5 giai đoạn AEB
+// Tự động chuyển qua 5 giai đoạn mô phỏng
 useEffect(() => {
- if (!['AEB', 'ABS', 'ESP', 'SRS'].includes(selected) || !autoMode) return
+  if (!['AEB', 'AES', 'ABS', 'ESP', 'SRS'].includes(selected) || !autoMode) return
 
   if (stepIndex >= 4) {
     setAutoMode(false)
@@ -218,11 +255,10 @@ useEffect(() => {
 
   const timer = setTimeout(() => {
     setStepIndex(prev => Math.min(prev + 1, 4))
-  }, 1800)
+  }, selected === 'AEB' || selected === 'AES' ? 3200 : 1800)
 
   return () => clearTimeout(timer)
 }, [autoMode, selected, stepIndex])
-
 function selectSystem(id) {
   setSelected(id)
   setRunning(false)
@@ -282,7 +318,7 @@ return (
             </a>
 
             <div className="hero-stats">
-              <div><strong>08</strong><small>HỆ THỐNG</small></div>
+              <div><strong>09</strong><small>HỆ THỐNG</small></div>
               <div><strong>3D</strong><small>MÔ PHỎNG</small></div>
               <div><strong>100%</strong><small>HỌC TẬP</small></div>
             </div>
@@ -305,7 +341,7 @@ return (
               <h2>CÁC HỆ THỐNG AN TOÀN</h2>
               <p>Lựa chọn một hệ thống để tìm hiểu chi tiết.</p>
             </div>
-            <span className="module-count">08 MODULES</span>
+            <span className="module-count">09 MODULES</span>
           </div>
 
           <div className="system-grid">
@@ -353,7 +389,7 @@ return (
               <div className={`simulation-scene ${
   selected === 'TPMS' ? 'tpms-active' : ''
 } ${
-  ['AEB', 'ABS', 'ESP'].includes(selected) && stepIndex >= 0
+  ['AEB', 'AES', 'ABS', 'ESP'].includes(selected) && stepIndex >= 0
     ? `${selected.toLowerCase()}-stage-${stepIndex + 1}`
     : ''
 }`}>
@@ -361,6 +397,14 @@ return (
                 <div className="scene-radar"></div>
                 {selected === 'AEB' ? (
   <AEBSimulation3D stepIndex={stepIndex} />
+) : selected === 'AES' ? (
+  <>
+    <AESSimulation3D stepIndex={stepIndex} />
+
+    <div className="aes-driver-view">
+      <DriverView stepIndex={stepIndex} />
+    </div>
+  </>
 ) : selected === 'ABS' ? (
   <ABSSimulation3D stepIndex={stepIndex} />
 ) : selected === 'ESP' ? (
@@ -393,7 +437,7 @@ return (
                 )}
                 {!running && <div className="scene-hint">SẴN SÀNG MÔ PHỎNG</div>}
               </div>
-{['AEB', 'ABS', 'ESP', 'SRS'].includes(selected) && stepIndex >= 0 && (
+{['AEB', 'AES', 'ABS', 'ESP', 'SRS'].includes(selected) && stepIndex >= 0 && (
   <div className="aeb-step-panel">
     <div className="aeb-step-progress">
       GIAI ĐOẠN {stepIndex + 1} / 5
@@ -401,7 +445,9 @@ return (
 
    <h3>{(selected === 'AEB'
   ? aebSteps
-  : selected === 'ABS'
+  : selected === 'AES'
+    ? aesSteps
+    : selected === 'ABS'
     ? absSteps
     : selected === 'ESP'
       ? espSteps
@@ -448,7 +494,7 @@ return (
 
 
 <div className="simulation-controls">
-  {['AEB', 'ABS', 'ESP', 'SRS'].includes(selected) ? (
+  {['AEB', 'AES', 'ABS', 'ESP', 'SRS'].includes(selected) ? (
     <>
       <button
         className="primary-button"

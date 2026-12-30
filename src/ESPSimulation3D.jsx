@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Text, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-
+import HighwayEnvironment from './HighwayEnvironment'
 function MovingCar({ stepIndex }) {
   const group = useRef()
   const { scene } = useGLTF('/models/car.glb')
@@ -43,34 +43,10 @@ function MovingCar({ stepIndex }) {
 
 function Road() {
   return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]}>
-        <planeGeometry args={[8, 12]} />
-        <meshStandardMaterial color="#182b3b" roughness={0.9} />
-      </mesh>
-
-      {[-1.35, 1.35].map((x) => (
-        <mesh
-          key={x}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[x, -0.025, 0]}
-        >
-          <planeGeometry args={[0.045, 12]} />
-          <meshBasicMaterial color="#8aa6b8" />
-        </mesh>
-      ))}
-
-      {Array.from({ length: 7 }, (_, i) => (
-        <mesh
-          key={i}
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, -0.02, -4.8 + i * 1.6]}
-        >
-          <planeGeometry args={[0.07, 0.8]} />
-          <meshBasicMaterial color="#d5e5ee" />
-        </mesh>
-      ))}
-    </group>
+    <HighwayEnvironment
+      direction="z"
+      speed={12}
+    />
   )
 }
 
